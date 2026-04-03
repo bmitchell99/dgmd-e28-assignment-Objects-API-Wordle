@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Wordle Clone</title>
+
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+    }
+
+    #board {
+      margin: 20px auto;
+      width: 300px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: center;
+    }
+
+    .cell {
+      width: 40px;
+      height: 40px;
+      border: 1px solid #000000;
+      margin: 2px;
+      line-height: 40px;
+      font-weight: bold;
+    }
+
+    .green { background-color: #6aaa64; color: #ffffff; }   
+    .yellow { background-color: #c9b458; color: #ffffff; } 
+    .grey { background-color: #d3d6da; color: #000000; }  
+
+    #usedLetters span {
+      margin: 3px;
+      padding: 5px;
+      display: inline-block;
+      border: 1px solid #000000;
+    }
+
+    @media (max-width: 700px) {
+      #board {
+        width: 90%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<h1>Wordle Clone</h1>
+
+<div id="board"></div>
+
+<input type="text" id="guessInput" maxlength="5">
+<button onclick="submitGuess()">Submit</button>
+
+<div id="usedLetters"></div>
+
+<br>
+<button onclick="restartGame()">Restart Game</button>
+
+<script>
+
+// this object stores everything about the game instead of having a bunch of random variables
+let game = {
+  answer: "",
+  guesses: [],
+  currentRow: 0,
+  maxGuesses: 6,
+  gameOver: false
+};
+
+// keeping track of letters already used and their status
+let usedLetters = {};
+
+// Function: getWord gets a random 5-letter word from an API
+function getWord() {
+  fetch("https://random-word-api.herokuapp.com/word?length=5")
+    .then(res => res.json())
+    .then(data => {
+      game.answer = data[0].toUpperCase();
+      console.log("DEBUG ANSWER:", game.answer); // debug mode from assignment
+    })
+    .catch(() => {
+      game.answer = "APPLE"; // fallback just in case
+      console.log("DEBUG ANSWER:", game.answer);
+    });
+}
+
+// Function: drawBoard creates the empty game board on the screen
+function drawBoard() {
+  let board = document.getElementById("board");
+  board.innerHTML = "";
+
+  for (let i = 0; i < game.maxGuesses; i++) {
+    let row = document.createElement("div");
+    row.classList.add("row");
+
+    for (let j = 0; j < 5; j++) {
+      let cell = document.createElement("div");
+      cell.classList.add("cell");
+      cell.id = `cell-${i}-${j}`; // gives each cell a unique id
+      row.appendChild(cell);
+    }
+
+    board.appendChild(row);
+  }
+}
+
+// Function: submitGuess handles the user input when they click submit
+function submitGuess() {
+  if (game.gameOver) return;
+
+  let input = document.getElementById("guessInput");
+  let guess = input.value.toUpperCase();
+
+  if (guess.length !== 5) {
+    alert("Guess must be 5 letters");
+    return;
+  }
+
+  checkGuess(guess);
+  input.value = "";
+}
+
+// Function: checkGuess compares the guess to the answer and then assigns colors
+function checkGuess(guess) {
+  let answerArr = game.answer.split("");
+  let guessArr = guess.split("");
+  let result = new Array(5);
+
+  // Step 1: check for correct letter + correct spot
+  for (let i = 0; i < 5; i++) {
+    if (guessArr[i] === answerArr[i]) {
+      result[i] = "green";
+      answerArr[i] = null; // mark as used
+      guessArr[i] = null;
+    }
+  }
+
+  // Step 2: check for letters in wrong place or not in word
+  for (let i = 0; i < 5; i++) {
+    if (guessArr[i]) {
+      let index = answerArr.indexOf(guessArr[i]);
+
+      if (index !== -1) {
+        result[i] = "yellow";
+        answerArr[index] = null;
+      } else {
+        result[i] = "grey";
+      }
+    }
+  }
+
+  game.guesses.push({ word: guess, result: result });
+
+  updateBoard();
+  updateUsedLetters(guess, result);
+
+  game.currentRow++;
+
+  // check win/lose conditions
+  if (guess === game.answer) {
+    alert("You win!");
+    game.gameOver = true;
+  } else if (game.currentRow === game.maxGuesses) {
+    alert("Game over! Word was: " + game.answer);
+    game.gameOver = true;
+  }
+}
+
+// Function: updateBoard updates the board visually after each guess
+function updateBoard() {
+  for (let i = 0; i < game.guesses.length; i++) {
+    let { word, result } = game.guesses[i];
+
+    for (let j = 0; j < 5; j++) {
+      let cell = document.getElementById(`cell-${i}-${j}`);
+      cell.innerHTML = word[j];
+      cell.className = "cell " + result[j];
+    }
+  }
+}
+
+// Function: updateUsedLetters tracks the letters that have been already guessed and their current status
+function updateUsedLetters(guess, result) {
+  for (let i = 0; i < guess.length; i++) {
+    let letter = guess[i];
+
+    if (!usedLetters[letter] || result[i] === "green") {
+      usedLetters[letter] = result[i];
+    }
+  }
+
+  drawUsedLetters();
+}
+
+// Function: drawUsedLetters displays the "used letters" section
+function drawUsedLetters() {
+  let div = document.getElementById("usedLetters");
+  div.innerHTML = "";
+
+  for (let letter in usedLetters) {
+    let span = document.createElement("span");
+    span.innerHTML = letter;
+    span.classList.add(usedLetters[letter]);
+    div.appendChild(span);
+  }
+}
+
+// resets everything so user can play again
+function restartGame() {
+  game.guesses = [];
+  game.currentRow = 0;
+  game.gameOver = false;
+  usedLetters = {};
+
+  drawBoard();
+  drawUsedLetters();
+  getWord();
+}
+
+// run this when page loads
+drawBoard();
+getWord();
+
+</script>
+
+</body>
+</html>
